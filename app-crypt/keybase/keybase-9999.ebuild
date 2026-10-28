@@ -21,7 +21,7 @@ fi
 LICENSE="Apache-2.0 BSD BSD-2 LGPL-3 MIT MPL-2.0"
 SLOT="0"
 
-IUSE="browser gui +kbfs +system-libglvnd system-ffmpeg +system-vulkan"
+IUSE="gui +kbfs +system-libglvnd system-ffmpeg +system-vulkan"
 
 RESTRICT="gui? ( network-sandbox )"
 
@@ -62,23 +62,26 @@ src_unpack() {
 src_compile() {
 	pushd go/keybase || die
 	ego build -tags production -o "${T}/${PN}" github.com/keybase/client/go/keybase
-	use browser && (
-		ego build -tags production -o "${T}/kbnm" github.com/keybase/client/go/kbnm
-	)
 	use kbfs && (
 		ego build -tags production -o "${T}/kbfsfuse" github.com/keybase/client/go/kbfs/kbfsfuse
 		ego build -tags production -o "${T}/git-remote-keybase" github.com/keybase/client/go/kbfs/kbfsgit/git-remote-keybase
 		ego build -tags production -o "${T}/keybase-redirector" github.com/keybase/client/go/kbfs/redirector
 	)
 	use gui && (
+		einfo "Building gui"
 		local arch
 		use x86 && arch="ia32"
 		use amd64 && arch="x64"
-		cd "${S}"/shared/desktop
-		# sed -i -e '/let aps /{s@platform, arch@arch, platform@}' "package.desktop.tsx" # typo? TODO: report
-		type cross-env-shell &>/dev/null || npm install cross-env --legacy-peer-deps || die
-		npm run package -- --platform linux --arch "${arch}" --appVersion "${PV}" || die
-		# npm run build-prod -- --platform linux --arch "${arch}" --appVersion "${PV}" || die
+		cd "${S}"
+		einfo "  Pre-nstalling build-deps"
+	  npm install react-native-builder-bob@0.43.2
+	  npm install react-native
+		export PATH="${PATH}:${PWD}/node_modules/react-native-builder-bob/bin"
+		cd "${S}"/shared
+		einfo "  Installing direct dependencies"
+		yarn modules
+		einfo "  Packaging the gui"
+		yarn run desktop:package -- --platform=linux --arch="${arch}" --appVersion="${PV}" --network-concurrency=8
 	)
 	popd || die
 }
@@ -124,11 +127,6 @@ src_install() {
 
 		systemd_douserunit "${S}/packaging/linux/systemd/keybase.gui.service"
 	)
-
-	use browser && {
-		dobin "${T}/kbnm"
-		KBNM_INSTALL_ROOT=1 KBNM_INSTALL_OVERLAY="${D}" "${D}/usr/bin/kbnm" install
-	}
 
 	use kbfs && {
 		dobin "${T}/kbfsfuse" "${T}/git-remote-keybase" "${T}/keybase-redirector"
