@@ -3,7 +3,7 @@
 
 EAPI=8
 
-inherit toolchain-funcs git-r3
+inherit toolchain-funcs git-r3 patches
 
 DESCRIPTION="Provides lm4flash and lmicdiusb for developing on the TI Stellaris Launchpad"
 HOMEPAGE="https://github.com/utzig/lm4tools"
@@ -20,7 +20,7 @@ DEPEND="
 
 src_prepare () {
 	sed -e "s:gcc:$(tc-getCC):" -i lm4flash/Makefile || die
-	default
+	patches_src_prepare
 }
 
 src_compile () {

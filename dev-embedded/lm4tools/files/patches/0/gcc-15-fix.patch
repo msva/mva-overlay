@@ -1,0 +1,15 @@
+Description: Fix FTBFS with GCC 15
+Author: Adrian Bunk <bunk@debian.org>
+Bug-Debian: https://bugs.debian.org/1097309
+
+--- lm4tools-0.1.3.orig/lmicdiusb/gdb.c
++++ lm4tools-0.1.3/lmicdiusb/gdb.c
+@@ -47,7 +47,7 @@
+ //
+ //****************************************************************************
+ static int
+-gdb_validate()
++gdb_validate(unsigned char *pResp, unsigned char csum)
+ {
+     //
+     // TODO: Take payload and calculate checksum...
