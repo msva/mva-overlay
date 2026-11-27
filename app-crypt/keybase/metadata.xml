@@ -9,7 +9,6 @@
     <remote-id type="github">keybase/client</remote-id>
   </upstream>
   <use>
-    <flag name="browser">Build browser native-messaging helper</flag>
     <flag name="gui">Build Electron-based GUI app</flag>
     <flag name="kbfs">Build KBFS FUSE mount-helper</flag>
     <flag name="system-libglvnd">Use system libglvnd instead of bundled with Electron</flag>

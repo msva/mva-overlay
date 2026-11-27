@@ -5,7 +5,7 @@ EAPI=8
 
 PHP_EXT_NAME="${PN%%-php}"
 PHP_EXT_PECL_PKG="${PHP_EXT_NAME}"
-USE_PHP="php8-2 php8-3 php8-4"
+USE_PHP="php8-2 php8-3 php8-4 php8-5"
 DOCS=( README.md )
 
 inherit php-ext-source-r3

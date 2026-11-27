@@ -26,7 +26,7 @@ RDEPEND="$(python_gen_cond_dep '
 	<dev-python/prompt-toolkit-4.0.0[${PYTHON_USEDEP}]
 	>=dev-python/psycopg-3.0.14[${PYTHON_USEDEP}]
 	>=dev-python/pygments-2.0[${PYTHON_USEDEP}]
-	<dev-python/sqlparse-0.6.0[${PYTHON_USEDEP}]
+	dev-python/sqlparse[${PYTHON_USEDEP}]
 	>=dev-python/setproctitle-1.1.9[${PYTHON_USEDEP}]
 	dev-python/tzlocal[${PYTHON_USEDEP}]
 	ssh? ( >=dev-python/sshtunnel-0.4.0[${PYTHON_USEDEP}] )
