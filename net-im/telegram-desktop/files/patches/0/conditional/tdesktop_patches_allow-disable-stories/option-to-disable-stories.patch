@@ -5,11 +5,12 @@ index d3baee3..04ee5a4 100644
 @@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "data/data_stories.h"
 
- #include "base/unixtime.h"
-+#include "base/options.h"
  #include "apiwrap.h"
+ #include "base/const_string.h"
++#include "base/options.h"
+ #include "base/unixtime.h"
  #include "core/application.h"
- #include "data/data_changes.h"
+ #include "data/components/top_peers.h"
 @@ -48,6 +49,14 @@ constexpr auto kPollingViewsPerPage = Story::kRecentViewersMax;
 
  using UpdateFlag = StoryUpdate::Flag;
@@ -66,11 +67,11 @@ index 3b9a5a0..2f9ad4d 100644
 @@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "core/launcher.h"
  #include "core/sandbox.h"
- #include "chat_helpers/tabbed_panel.h"
+ #include "data/components/passkeys.h"
 +#include "data/data_stories.h";
+ #include "dialogs/ui/dialogs_layout.h"
  #include "dialogs/dialogs_entry.h"
  #include "dialogs/dialogs_widget.h"
- #include "dialogs/ui/dialogs_layout.h"
 @@ -426,6 +426,7 @@ void SetupExperimental(
  		{
  			u"Media"_q,

@@ -56,7 +56,7 @@ index 2f1dabe..bd6d25f 100644
  }
  
  bool HistoryInner::showCopyRestriction(HistoryItem *item) {
-@@ -3052,17 +3052,7 @@ bool HistoryInner::showCopyRestriction(HistoryItem *item) {
+@@ -4007,18 +4007,7 @@ bool HistoryInner::showCopyMediaRestrict
  }
  
  bool HistoryInner::hasCopyRestrictionForSelected() const {
@@ -68,13 +68,14 @@ index 2f1dabe..bd6d25f 100644
 -			return true;
 -		}
 -	}
--	return hasSelectedText()
--		&& _selectedTextItem
--		&& _selectedTextItem->forbidsForward();
+-	const auto textItem = hasSelectedText()
+-		? _selectedTextItem
+-		: _widgetSelection->item();
+-	return textItem && textItem->forbidsForward();
 +	return false;
  }
  
- void HistoryInner::copySelectedText() {
+ bool HistoryInner::showCopyRestrictionForSelected() {
 diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
 index 55e1def..745338c 100644
 --- a/Telegram/SourceFiles/history/history_item.cpp
@@ -113,7 +114,7 @@ index 3de0cb2..0359ab3 100644
  }
  
  bool ListWidget::showCopyRestriction(HistoryItem *item) {
-@@ -1613,21 +1611,6 @@ bool ListWidget::showCopyMediaRestriction(not_null<HistoryItem*> item) {
+@@ -2398,22 +2398,6 @@ bool ListWidget::showCopyMediaRestrictio
  }
  
  bool ListWidget::hasCopyRestrictionForSelected() const {
@@ -121,7 +122,8 @@ index 3de0cb2..0359ab3 100644
 -		return true;
 -	}
 -	if (_selected.empty()) {
--		if (_selectedTextItem && _selectedTextItem->forbidsForward()) {
+-		if ((_selectedTextItem && _selectedTextItem->forbidsForward())
+-			|| _widgetSelection->copyRestricted()) {
 -			return true;
 -		}
 -	}
@@ -194,7 +196,7 @@ diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Tel
 index 0a58cdb..626773f 100644
 --- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
 +++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
-@@ -1109,16 +1109,7 @@ QSize OverlayWidget::flipSizeByRotation(
+@@ -1474,17 +1474,7 @@ QSize OverlayWidget::flipSizeByRotation(
  }
  
  bool OverlayWidget::hasCopyMediaRestriction(bool skipPremiumCheck) const {
@@ -207,8 +209,9 @@ index 0a58cdb..626773f 100644
 -			: !story->canDownloadChecked();
 -	}
 -	return (_history && !_history->peer->allowsForwarding())
--		|| (_message && _message->forbidsSaving());
-+  return false;
+-		|| (_message && _message->forbidsSaving())
+-		|| (_history && _screenshotProtected);
++	return false;
  }
  
  bool OverlayWidget::showCopyMediaRestriction(bool skipPRemiumCheck) {

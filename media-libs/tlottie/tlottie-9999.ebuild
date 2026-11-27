@@ -24,9 +24,9 @@ else
 		windows-sys@0.61.2
 	"
 	inherit ${cargo_eclass}
-	MY_SHA=4b940c7942fbde8ee56f10f39a5224a4153bd91e
+	# MY_SHA=
 	S="${WORKDIR}/${PN}-${MY_SHA:-${PV}}"
-	SRC_URI="https://github.com/dkaraush/tlottie/archive/${MY_SHA}.tar.gz -> ${P}.tar.gz"
+	SRC_URI="https://github.com/dkaraush/tlottie/archive/${MY_SHA:-${PV}}.tar.gz -> ${P}.tar.gz"
 	SRC_URI+=" ${CARGO_CRATE_URIS}"
 	KEYWORDS="~amd64"
 	# TODO: others

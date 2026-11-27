@@ -13,10 +13,8 @@ inherit git-r3
 EGIT_REPO_URI="https://github.com/telegramdesktop/tdesktop.git"
 EGIT_SUBMODULES=(
 	'*'
-	-Telegram/ThirdParty/{xxHash,Catch,lz4,libdbusmenu-qt,fcitx{5,}-qt{,5},hime,hunspell,nimf,qt5ct,range-v3,wayland-protocols,plasma-wayland-protocols,xdg-desktop-portal,GSL,kimageformats,kcoreaddons,expected,cld3,QR}
+	-Telegram/ThirdParty/{xxHash,Catch,lz4,libdbusmenu-qt,fcitx{5,}-qt{,5},hime,hunspell,nimf,qt5ct,range-v3,wayland-protocols,plasma-wayland-protocols,xdg-desktop-portal,GSL,kimageformats,kcoreaddons,expected,cld3,QR,libcbor}
 	# 👆 buildsystem anyway uses system ms-gsl if it is installed, so, no need for bundled, imho 🤷
-	-Telegram/ThirdParty/libtgvoip
-	# 👆 devs said it is not used anymore (but I found that it's submodule is still in the repo)
 )
 
 DESCRIPTION="Official desktop client for Telegram"
@@ -35,12 +33,8 @@ fi
 [[ "${PV}" = 9999* ]] || KEYWORDS="~amd64 ~arm ~arm64 ~loong ~ppc64 ~riscv ~x86"
 # 👆 kludge for eix
 
-IUSE="custom-api-id +dbus debug enchant +fonts +hunspell lto pipewire pulseaudio +screencast test +wayland +webkit +X"
+IUSE="custom-api-id +dbus debug +fonts lto pipewire pulseaudio +screencast test +wayland +webkit +X"
 # +system-gsl
-
-REQUIRED_USE="
-	^^ ( enchant hunspell )
-"
 
 MYPATCHES=(
 	"allow-disable-stories"
@@ -62,9 +56,11 @@ COMMON_DEPEND="
 	>=dev-cpp/abseil-cpp-20240116.2:=
 	dev-cpp/ada
 	dev-cpp/cld3:=
+	dev-cpp/toomanycooks
 	dev-libs/boost:=
 	>=dev-libs/glib-2.77:2
 	>=dev-libs/gobject-introspection-1.77
+	dev-libs/libcbor:=
 	dev-libs/libfmt:=
 	dev-libs/libfido2:=
 	dev-libs/openssl:=
@@ -75,9 +71,7 @@ COMMON_DEPEND="
 	>=dev-qt/qtimageformats-6.5:6=
 	>=dev-qt/qtsvg-6.5:6=
 	>=dev-qt/qtshadertools-6.5:6=
-	enchant? ( app-text/enchant:= )
 	!fonts? ( media-fonts/open-sans )
-	hunspell? ( >=app-text/hunspell-1.7:= )
 	kde-frameworks/kcoreaddons:6=
 	kde-frameworks/kimageformats:6=[avif,heif,jpegxl]
 	media-libs/fontconfig:=
@@ -88,6 +82,8 @@ COMMON_DEPEND="
 	>=media-libs/tg_owt-0_pre20250501:=[pipewire(+)=,screencast=,X=]
 	media-libs/tlottie
 	media-video/ffmpeg:=[opus,vpx]
+	net-libs/wallet-engine-telegram:=
+	sys-apps/hwloc:=
 	sys-apps/xdg-desktop-portal:=
 	virtual/minizip:=
 	virtual/opengl
@@ -142,6 +138,10 @@ DEPEND="
 	# system-expected? ( dev-cpp/expected-lite )
 	# system-gsl? ( >=dev-cpp/ms-gsl-4.1 )
 	# 👆 currently it's buildsystem anyway uses system one if it is anyhow installed
+	# NOTE: dev-cpp/expected-lite used indirectly by a dev-cpp/cppgir header file
+	# NOTE: sys-apps/hwloc is depended upon by dev-cpp/toomanycooks, but needs to
+	#       cause SLOT rebuilds here, as dev-cpp/toomanycooks is header-only
+
 BDEPEND="
 	amd64? ( dev-lang/yasm )
 	>=dev-build/cmake-3.16
@@ -255,9 +255,16 @@ src_prepare() {
 		libprisma  # Telegram-specific library, no stable releases
 		tgcalls  # Telegram-specific library, no stable releases
 		# xdg-desktop-portal  # Only a few xml files are used with gdbus-codegen
-		cmark-gfm # FIXME: unbundle when it will be not so fucked
+		cmark-gfm # Patched, not maintained by upstream anymore
 		MicroTeX # XXX: maybe unbundle too?
-		TooManyCooks # XXX: also candiate for unbundling
+		# TooManyCooks # XXX: also candiate for unbundling
+		zxcvbn  # TODO: Unbundleable, but hardcoded in cmakelists
+						#       see Telegram/cmake/lib_zxcvbn.cmake
+
+		# Widgets
+		twidget
+		widget-sandbox
+		nova-safe
 	)
 	for x in Telegram/ThirdParty/*; do
 		has "${x##*/}" "${keep[@]}" || {
@@ -265,6 +272,19 @@ src_prepare() {
 			rm -r "${x}"
 		}	|| die
 	done
+
+	# These libraries are used only for bundled ffmpeg, and don't need to be
+	# available during build.
+	: > cmake/external/openh264/CMakeLists.txt || die
+	: > cmake/external/opus/CMakeLists.txt || die
+	: > cmake/external/vpx/CMakeLists.txt || die
+
+	# Control libdispatch dependency from here, as there's no
+	# CMAKE_DISABLE_FIND_PACKAGE for find_library
+	: > cmake/external/dispatch/CMakeLists.txt || die
+
+	# This library is only ever used during development
+	: > cmake/external/tdesktop_rust/CMakeLists.txt || die
 
 	# Control QtDBus dependency from here, to avoid messing with QtGui.
 	if ! use dbus; then
@@ -281,6 +301,18 @@ src_prepare() {
 	if ! use webkit || ! use wayland; then
 		sed -e 's/QT_CONFIG(wayland_compositor_quick)/0/' \
 			-i Telegram/lib_webview/webview/platform/linux/webview_linux_compositor.h || die
+	fi
+
+	## Control automagic dependency on KF6WindowSystem, through USE=wayland
+	## This dependency is only used for its KWaylandExtras module.
+	#if ! use wayland; then
+	# == Disabled for now, until -DDESKTOP_APP_DISABLE_PRIVATE_QT_API can be used.
+	# 	 This dependency is only used in that build mode.
+	# 	 Be sure to add "wayland? ( kde-frameworks/kwindowsystem:6[wayland] )"
+	# 	   to the CDEPEND vairable, if enabling this.
+	if true; then
+		sed -e '/find_package(KF${QT_VERSION_MAJOR}WindowSystem /d' \
+			-i Telegram/lib_base/CMakeLists.txt || die
 	fi
 
 	# Shut the CMake 4 QA checker up by removing unused CMakeLists files
@@ -325,23 +357,16 @@ src_configure() {
 		-DTDESKTOP_DISABLE_AUTOUPDATE
 	)
 
-	# tdesktop has moved to the new threading library: tmc aka TooManyCooks,
-	# but lib_crl still has libdispatch-related logic,
-	# and decides to use some related code if sees it installed, which leads to link failure
-	# as libdispatch itself is not in use by tdesktop core anymore
-
-	if [[ "${PV//.}" -lt 694 ]] && has_version dev-libs/libdispatch; then
-		# FIXME: 👆 hope it will be fixed upstream on next release
-		append-cppflags -DCRL_FORCE_TMC
-		sed -r \
-			-e '/(__has_include..dispatch.*)/s@@\!defined CRL_FORCE_TMC \&\& \1@' \
-			-i Telegram/lib_crl/crl/common/crl_common_config.h
-	fi
-
 	local no_webkit_wayland=$(use webkit && use wayland && echo no || echo yes)
 	local use_webkit_wayland=$(use webkit && use wayland && echo yes || echo no)
 	local mycmakeargs=(
 		-DQT_VERSION_MAJOR=6
+		-DDESKTOP_APP_DISABLE_QT_PLUGINS=ON
+
+		# Use in the future, currently breaks some silly things.
+		# This would allow us to remove the '=' in dev-qt/qtbase:6=,
+		#   avoiding needless rebuilds of this already massive app.
+		#-DDESKTOP_APP_DISABLE_PRIVATE_QT_API=ON
 
 		# Override new cmake.eclass defaults (https://bugs.gentoo.org/921939)
 		# Upstream never tests this any other way
@@ -373,7 +398,7 @@ src_configure() {
 		# Upstream does not need crash reports from custom builds anyway
 		-DDESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
-		-DDESKTOP_APP_USE_ENCHANT=$(usex enchant)  # enables enchant and disables hunspell
+		# -DDESKTOP_APP_USE_ENCHANT=$(usex enchant)  # enables enchant and disables hunspell
 
 		# Unbundling:
 		-DDESKTOP_APP_USE_PACKAGED=ON # Main
@@ -388,25 +413,32 @@ src_configure() {
 		## Use system fonts instead of bundled ones
 		-DDESKTOP_APP_USE_PACKAGED_FONTS=$(usex !fonts)
 
+		# Build against patched wallet-engine
+		-DDESKTOP_APP_WALLET_ENGINE_LIBRARY="${ESYSROOT}/usr/$(get_libdir)/libwallet_engine-telegram.so"
+		-DDESKTOP_APP_WALLET_ENGINE_INCLUDE_DIR="${ESYSROOT}/usr/include/wallet_engine-telegram"
+
 		# Snapcraft (snap, flatpack, whatever) API keys:
 		# As of my discussion with John Preston, he specifically asked TG servers owners to never ban snap's keys:
 		# TODO: (!!!!!!!) Ask Gentoo Council (or whatever) to get "official" Gentoo keys.
 		-DTDESKTOP_API_ID=$(usex custom-api-id "${TELEGRAM_CUSTOM_API_ID}" "611335")
 		-DTDESKTOP_API_HASH=$(usex custom-api-id "${TELEGRAM_CUSTOM_API_HASH}" "d524b414d21f4d37f08684c1df41ac9c")
-
-		-DDESKTOP_APP_DISABLE_QT_PLUGINS=ON
-
-#		-DDESKTOP_APP_LOTTIE_USE_CACHE=NO
-#		# in case of caching bugs.
 	)
 	cmake_src_configure
 }
 
 src_compile() {
+	# The cppgir program causes the gen/gio/_types.hpp file to be updated.
+	# Since this program can usually be invoked anywhere in the build process,
+	# running it *after* some files depending on the header have been compiled
+	# causes Telegram to be linked again during src_install().  This is a slow
+	# process (especially with LTO), so we try to avoid it by running all
+	# cppgir targets upfront.
+	cmake_build $("${CMAKE_BINARY}" --build "${BUILD_DIR}" -t help | sed -n '/^[^/]*_cppgir:/s/:.*//p')
+	# Normal build
+	cmake_build
 	# There's a bug where sometimes, it will rebuild/relink during src_install
 	# Make sure that happens here, instead.
-	cmake_build
-	cmake_build
+	cmake_build # Just in case, should say "no work to do"
 }
 
 pkg_preinst() {
