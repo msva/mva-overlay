@@ -56,11 +56,11 @@ BDEPEND="app-arch/unzip"
 # QA_PREBUILT="*"
 # QA_SONAME_NO_SYMLINK="usr/lib32/.* usr/lib64/.*"
 
-pkg_setup() {
+pkg_pretend() {
 	if [[ "${MERGE_TYPE}" != "binary" ]]; then
 		ewarn "Upstream is hostile, and have no versioned distfiles"
 		ewarn "So, you should expect random checksum verification errors sometimes"
-		ewarn "In cases when it happens - place an issue on overlay's issue tracker on GitHub, please"
+		ewarn "Please, place an issue on overlay's GitHub in such case"
 	fi
 }
 
