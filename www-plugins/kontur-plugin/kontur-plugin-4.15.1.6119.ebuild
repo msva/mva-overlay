@@ -8,9 +8,11 @@ inherit unpacker patches
 DESCRIPTION="Cryptographic browser plugin for SKB Kontur services"
 HOMEPAGE="https://help.kontur.ru/plugin/"
 
-MAGIC="002434"
+MAGIC="003212"
 # 4.7.1.1274 = 002245
-# 4,10.0.2633 = 002434
+# 4.10.0.2633 = 002434
+# 4.14.0.5574 = 003083
+# 4.15.1.6119 = 003212
 # TODO: watch for it, guess pattern
 # (migrate to using magic as PV on fail)
 
