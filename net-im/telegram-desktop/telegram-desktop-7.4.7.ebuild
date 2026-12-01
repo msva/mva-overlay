@@ -3,7 +3,27 @@
 
 EAPI=8
 
-inherit xdg cmake optfeature flag-o-matic toolchain-funcs
+CRATES="
+	autocfg@1.5.1
+	num-integer@0.1.47
+	phf@0.13.1
+	phf_shared@0.13.1
+	proc-macro2@1.0.107
+	quote@1.0.47
+	rustc-hash@2.1.3
+	seq-macro@0.3.6
+	serde@1.0.229
+	serde_core@1.0.229
+	serde_derive@1.0.229
+	siphasher@1.0.4
+	syn@2.0.119
+	syn@3.0.10
+	tinyvec@1.13.3
+	unicode-ident@1.0.27
+	xsum@0.1.6
+"
+
+inherit cargo xdg cmake optfeature flag-o-matic toolchain-funcs
 
 inherit patches
 # ^ TODO: drop before moving to gentoo repo, and port to manual selection
@@ -20,7 +40,7 @@ EGIT_SUBMODULES=(
 DESCRIPTION="Official desktop client for Telegram"
 HOMEPAGE="https://desktop.telegram.org"
 
-LICENSE="GPL-3-with-openssl-exception"
+LICENSE="BSD GPL-3-with-openssl-exception LGPL-2+ MIT Unicode-3.0"
 SLOT="0"
 
 if [[ "${PV}" = 9999* ]]; then
@@ -82,7 +102,7 @@ COMMON_DEPEND="
 	>=media-libs/tg_owt-0_pre20250501:=[pipewire(+)=,screencast=,X=]
 	media-libs/tlottie
 	media-video/ffmpeg:=[opus,vpx]
-	net-libs/wallet-engine-telegram:=
+	>=net-libs/wallet-engine-telegram-0.0.7_p20261122:=
 	sys-apps/hwloc:=
 	sys-apps/xdg-desktop-portal:=
 	virtual/minizip:=
@@ -154,6 +174,8 @@ BDEPEND="
 
 RESTRICT="!test? ( test )"
 
+SRC_URI="${CARGO_CRATE_URIS}"
+
 pkg_pretend() {
 	for p in ${MYPATCHES[@]}; do
 		if use "tdesktop_patches_${p}"; then
@@ -213,6 +235,7 @@ src_unpack() {
 
 #	use system-expected && EGIT_SUBMODULES+=(-Telegram/ThirdParty/expected)
 
+	cargo_src_unpack # cargo_live_src_unpack ?
 	git-r3_src_unpack
 }
 
@@ -252,19 +275,19 @@ src_prepare() {
 
 	# Greedily remove ThirdParty directories, keep only ones that interest us
 	local keep=(
+		cmark-gfm # Patched, not maintained by upstream anymore
 		libprisma  # Telegram-specific library, no stable releases
 		tgcalls  # Telegram-specific library, no stable releases
 		# xdg-desktop-portal  # Only a few xml files are used with gdbus-codegen
-		cmark-gfm # Patched, not maintained by upstream anymore
 		MicroTeX # XXX: maybe unbundle too?
 		# TooManyCooks # XXX: also candiate for unbundling
 		zxcvbn  # TODO: Unbundleable, but hardcoded in cmakelists
 						#       see Telegram/cmake/lib_zxcvbn.cmake
 
 		# Widgets
-		twidget
-		widget-sandbox
-		nova-safe
+		twidget # Telegram-specific fork of litehtml, no stable releases
+		widget-sandbox  # Telegram-specific library
+		nova-safe # Telegram-specific fork of Nova JavaScript engine, no stable releases
 	)
 	for x in Telegram/ThirdParty/*; do
 		has "${x##*/}" "${keep[@]}" || {
@@ -319,6 +342,11 @@ src_prepare() {
 	rm cmake/external/glib/cppgir/expected-lite/example/CMakeLists.txt || die
 	rm cmake/external/glib/cppgir/expected-lite/test/CMakeLists.txt || die
 	rm cmake/external/glib/cppgir/expected-lite/CMakeLists.txt || die
+
+	sed -e '/^cmake_minimum_required(/s/3.0/4.0/' \
+		-i Telegram/ThirdParty/cmark-gfm/CMakeLists.txt || die
+	sed -e "\:-DHELPER_CARGO_HOME=:s:\$[^\)]*:'${CARGO_HOME}':" \
+		-i Telegram/cmake/lib_widget_helper_rust.cmake || die
 
 	patches_src_prepare
 # cmake_src_prepare

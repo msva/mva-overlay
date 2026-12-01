@@ -1,20 +1,18 @@
 diff --git a/Telegram/SourceFiles/data/data_stories.cpp b/Telegram/SourceFiles/data/data_stories.cpp
-index d3baee3..04ee5a4 100644
 --- a/Telegram/SourceFiles/data/data_stories.cpp
 +++ b/Telegram/SourceFiles/data/data_stories.cpp
-@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
- #include "data/data_stories.h"
-
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesk
+ 
  #include "apiwrap.h"
  #include "base/const_string.h"
 +#include "base/options.h"
  #include "base/unixtime.h"
  #include "core/application.h"
  #include "data/components/top_peers.h"
-@@ -48,6 +49,14 @@ constexpr auto kPollingViewsPerPage = Story::kRecentViewersMax;
-
+@@ -54,6 +55,14 @@ constexpr auto kPollingViewsPerPage = St
+ 
  using UpdateFlag = StoryUpdate::Flag;
-
+ 
 +base::options::toggle DisableStories({
 +	.id = kOptionDisableStories,
 +	.name = "Disable stories",
@@ -24,18 +22,18 @@ index d3baee3..04ee5a4 100644
 +
 +
  [[nodiscard]] std::optional<StoryMedia> ParseMedia(
- 		not_null<Session*> owner,
- 		const MTPMessageMedia &media) {
-@@ -95,6 +104,8 @@ using UpdateFlag = StoryUpdate::Flag;
-
- } // namespace
-
+ 		not_null<PeerData*> peer,
+ 		const MTPMessageMedia &media,
+@@ -164,6 +173,8 @@ std::vector<StoryId> RespectingPinned(co
+ 	return result;
+ }
+ 
 +const char kOptionDisableStories[] = "disable-stories";
 +
  StoriesSourceInfo StoriesSource::info() const {
  	return {
  		.id = peer->id,
-@@ -534,6 +534,11 @@ Story *Stories::parseAndApply(
+@@ -551,6 +562,11 @@ Story *Stories::parseAndApply(
  		not_null<PeerData*> peer,
  		const MTPDstoryItem &data,
  		TimeId now) {
@@ -48,31 +46,29 @@ index d3baee3..04ee5a4 100644
  	const auto fullId = FullStoryId{ peer->id, id };
  	auto &stories = _stories[peer->id];
 diff --git a/Telegram/SourceFiles/data/data_stories.h b/Telegram/SourceFiles/data/data_stories.h
-index 1cc3bb3..b42ef79 100644
 --- a/Telegram/SourceFiles/data/data_stories.h
 +++ b/Telegram/SourceFiles/data/data_stories.h
 @@ -30,6 +30,8 @@ struct StoryIdDates;
- class Story;
+ class StoryAlbum;
  class StoryPreload;
-
+ 
 +extern const char kOptionDisableStories[];
 +
  struct StoriesIds {
- 	base::flat_set<StoryId, std::greater<>> list;
-
+ 	std::vector<StoryId> list; // flat_set<int, greater> for saved/archive.
+ 	std::vector<StoryId> pinnedToTop;
 diff --git a/Telegram/SourceFiles/settings/settings_experimental.cpp b/Telegram/SourceFiles/settings/settings_experimental.cpp
-index 3b9a5a0..2f9ad4d 100644
 --- a/Telegram/SourceFiles/settings/settings_experimental.cpp
 +++ b/Telegram/SourceFiles/settings/settings_experimental.cpp
-@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
  #include "core/launcher.h"
  #include "core/sandbox.h"
  #include "data/components/passkeys.h"
-+#include "data/data_stories.h";
++#include "data/data_stories.h"
  #include "dialogs/ui/dialogs_layout.h"
  #include "dialogs/dialogs_entry.h"
  #include "dialogs/dialogs_widget.h"
-@@ -426,6 +426,7 @@ void SetupExperimental(
+@@ -485,6 +486,7 @@ void SetupExperimental(
  		{
  			u"Media"_q,
  			{
@@ -80,4 +76,3 @@ index 3b9a5a0..2f9ad4d 100644
  				Media::Player::kOptionDisableAutoplayNext,
  				Window::kOptionExternalMediaViewer,
  				FFmpeg::kOptionFFmpegMultiThread,
-
