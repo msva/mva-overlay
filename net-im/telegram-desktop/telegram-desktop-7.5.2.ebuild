@@ -73,7 +73,8 @@ done
 COMMON_DEPEND="
 	!net-im/telegram-desktop-bin
 	app-arch/lz4:=
-	>=dev-cpp/abseil-cpp-20240116.2:=
+	app-text/tmarkdown:=
+	>=dev-cpp/abseil-cpp-20260817.0:=
 	dev-cpp/ada
 	dev-cpp/cld3:=
 	dev-cpp/toomanycooks
@@ -86,6 +87,7 @@ COMMON_DEPEND="
 	dev-libs/openssl:=
 	>=dev-libs/protobuf-27.2
 	dev-libs/qr-code-generator:=
+	dev-libs/tmath:=
 	dev-libs/xxhash
 	>=dev-qt/qtbase-6.5:6=[dbus?,gui,network,opengl,wayland?,widgets,X?]
 	>=dev-qt/qtimageformats-6.5:6=
@@ -100,8 +102,11 @@ COMMON_DEPEND="
 	media-libs/opus:=
 	media-libs/rnnoise:=
 	>=media-libs/tg_owt-0_pre20250501:=[pipewire(+)=,screencast=,X=]
-	media-libs/tlottie
+	media-libs/tlottie:=
+	media-libs/tinyasr:0/0.20261125
+	media-libs/tinylid:0/0.20261123
 	media-video/ffmpeg:=[opus,vpx]
+	app-text/tmarkdown:=
 	>=net-libs/wallet-engine-telegram-0.0.7_p20261122:=
 	sys-apps/hwloc:=
 	sys-apps/xdg-desktop-portal:=
@@ -140,8 +145,8 @@ RDEPEND="
 	${COMMON_DEPEND}
 	webkit? (
 		|| (
-			net-libs/webkit-gtk:4.1
 			net-libs/webkit-gtk:6
+			net-libs/webkit-gtk:4.1
 		)
 	)
 "
@@ -248,7 +253,6 @@ src_prepare() {
 		\! -path './cmake/external/opus/CMakeLists.txt' \
 		\! -path './cmake/external/xxhash/CMakeLists.txt' \
 		\! -path './cmake/external/qt/package.cmake' \
-		\! -path './cmake/external/cmark_gfm/CMakeLists.txt' \
 		\! -path './cmake/external/minizip/CMakeLists.txt' \
 		\! -path './cmake/external/tmc/CMakeLists.txt' \
 		-print0 | xargs -0 sed -i \
@@ -260,14 +264,6 @@ src_prepare() {
 	# Make sure to check the excluded files for new
 	# CMAKE_DISABLE_FIND_PACKAGE entries.
 
-	# Dodge CMake deprecation warnings
-	sed -r \
-		-e '1s@3.0@4.0@' \
-		-i Telegram/ThirdParty/cmark-gfm/CMakeLists.txt
-
-	# FIXME: may be needed after moving to unbundled gfm
-	# sed -e '/pkg_check_modules.*cmark-gfm-extensions/d' -i cmake/external/cmark_gfm/CMakeLists.txt
-
 	# Some packages are found through pkg_check_modules, rather than find_package
 	sed -e '/find_package(lz4 /d' -i cmake/external/lz4/CMakeLists.txt || die
 	sed -e '/find_package(Opus /d' -i cmake/external/opus/CMakeLists.txt || die
@@ -275,7 +271,6 @@ src_prepare() {
 
 	# Greedily remove ThirdParty directories, keep only ones that interest us
 	local keep=(
-		cmark-gfm # Patched, not maintained by upstream anymore
 		libprisma  # Telegram-specific library, no stable releases
 		tgcalls  # Telegram-specific library, no stable releases
 		# xdg-desktop-portal  # Only a few xml files are used with gdbus-codegen
@@ -288,6 +283,7 @@ src_prepare() {
 		twidget # Telegram-specific fork of litehtml, no stable releases
 		widget-sandbox  # Telegram-specific library
 		nova-safe # Telegram-specific fork of Nova JavaScript engine, no stable releases
+		tmarkdown # Telegram-specific homegrown (NIH-syndromed) markdown library, superseded cmark-gfm
 	)
 	for x in Telegram/ThirdParty/*; do
 		has "${x##*/}" "${keep[@]}" || {
@@ -299,7 +295,6 @@ src_prepare() {
 	# These libraries are used only for bundled ffmpeg, and don't need to be
 	# available during build.
 	: > cmake/external/openh264/CMakeLists.txt || die
-	: > cmake/external/opus/CMakeLists.txt || die
 	: > cmake/external/vpx/CMakeLists.txt || die
 
 	# Control libdispatch dependency from here, as there's no
@@ -343,8 +338,6 @@ src_prepare() {
 	rm cmake/external/glib/cppgir/expected-lite/test/CMakeLists.txt || die
 	rm cmake/external/glib/cppgir/expected-lite/CMakeLists.txt || die
 
-	sed -e '/^cmake_minimum_required(/s/3.0/4.0/' \
-		-i Telegram/ThirdParty/cmark-gfm/CMakeLists.txt || die
 	sed -e "\:-DHELPER_CARGO_HOME=:s:\$[^\)]*:'${CARGO_HOME}':" \
 		-i Telegram/cmake/lib_widget_helper_rust.cmake || die
 
@@ -444,6 +437,18 @@ src_configure() {
 		# Build against patched wallet-engine
 		-DDESKTOP_APP_WALLET_ENGINE_LIBRARY="${ESYSROOT}/usr/$(get_libdir)/libwallet_engine-telegram.so"
 		-DDESKTOP_APP_WALLET_ENGINE_INCLUDE_DIR="${ESYSROOT}/usr/include/wallet_engine-telegram"
+
+		-DDESKTOP_APP_TINYASR_LIBRARY="${ESYSROOT}/usr/$(get_libdir)/libtinyasr.so"
+		-DDESKTOP_APP_TINYLID_LIBRARY="${ESYSROOT}/usr/$(get_libdir)/libtinylid.so"
+		-DDESKTOP_APP_TMARKDOWN_LIBRARY="${ESYSROOT}/usr/$(get_libdir)/libtmarkdown.so"
+		-DDESKTOP_APP_TMATH_LIBRARY="${ESYSROOT}/usr/$(get_libdir)/libtmath.so"
+		-DDESKTOP_APP_TMATH_INCLUDE_DIR="${ESYSROOT}/usr/include/tmath"
+		# NOTE: 👆 installs alot of shit which is required to be installed
+		# there because of shit in tg's cmake, but not suitable
+		# for plain /usr/include, so using subdir for now
+		# ref: https://github.com/desktop-app/cmake_helpers/blob/1a83ea88ff3efcbad4cb6dd723126e8ebe7c1879/external/tmath/CMakeLists.txt#L30
+		# ref: (same, line 35)
+		# ref: https://github.com/telegramdesktop/tdesktop/blob/dev/Telegram/build/docker/centos_env/Dockerfile#L1087
 
 		# Snapcraft (snap, flatpack, whatever) API keys:
 		# As of my discussion with John Preston, he specifically asked TG servers owners to never ban snap's keys:

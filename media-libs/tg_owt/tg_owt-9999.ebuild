@@ -9,15 +9,17 @@ DESCRIPTION="WebRTC (video) library (fork) for Telegram clients"
 HOMEPAGE="https://github.com/desktop-app/tg_owt"
 
 if [[ ! "${PV}" = 9999* ]]; then
-	TG_OWT_COMMIT="dc17143230b5519f3c1a8da0079e00566bd4c5a8"
-	LIBYUV_COMMIT="04821d1e7d60845525e8db55c7bcd41ef5be9406"
-	LIBSRTP_COMMIT="a566a9cfcd619e8327784aa7cff4a1276dc1e895"
+	TG_OWT_COMMIT="3c0cd50d09e268004a9b83702692760da415e3e4"
+	LIBYUV_COMMIT="1e2e3a35993609da1d89ac170b907719d555f4b3"
+	LIBSRTP_COMMIT="64e5ecf17f546428a3ecd23851489a959a8ba0dd"
+	SFRAME_COMMIT="6a37f061f4eda0c6594c91ecf99b5ff498c8c124"
 	# ABSL_COMMIT="d7aaad83b488fd62bd51c81ecf16cd938532cc0a"
 	# check https://github.com/desktop-app/tg_owt/tree/master/src periodically for srtp and others commits
 	SRC_URI="
 		https://github.com/desktop-app/tg_owt/archive/${TG_OWT_COMMIT}.tar.gz -> ${P}.tar.gz
 		https://github.com/cisco/libsrtp/archive/${LIBSRTP_COMMIT}.tar.gz -> libsrtp-${LIBSRTP_COMMIT}.tar.gz
 		https://gitlab.com/chromiumsrc/libyuv/-/archive/${LIBYUV_COMMIT}/libyuv-${LIBYUV_COMMIT}.tar.bz2
+		https://github.com/cisco/sframe/archive/${SFRAME_COMMIT}.tar.gz -> sframe-${SFRAME_COMMIT}.tar.gz
 	"
 		# https://github.com/abseil/abseil-cpp/archive/${ABSL_COMMIT}.tar.gz -> abseil-cpp-${ABSL_COMMIT}.tar.gz
 	S="${WORKDIR}/${PN}-${TG_OWT_COMMIT}"
@@ -45,12 +47,13 @@ IUSE="pipewire screencast +X"
 REQUIRED_USE="screencast? ( pipewire )"
 
 # Bundled libs:
-# - libyuv (no stable versioning, www-client/chromium and media-libs/libvpx bundle it
+# - libyuv (no stable versioning, www-client/chromium and media-libs/libvpx bundle it)
 # - libsrtp (project uses private APIs)
 # - pffft (no stable versioning, patched)
 # - rnnoise (private APIs)
+# - sframe (no stable versioning)
 RDEPEND="
-	>=dev-cpp/abseil-cpp-20240116.2:=
+	>=dev-cpp/abseil-cpp-20260817.0:=
 	dev-libs/openssl:=
 	media-libs/libjpeg-turbo:=
 	>=media-libs/libvpx-1.10.0:=
@@ -62,11 +65,6 @@ RDEPEND="
 		media-video/pipewire:=
 	)
 	dev-libs/crc32c
-	screencast? (
-		media-libs/libglvnd[X=]
-		media-libs/mesa
-		x11-libs/libdrm
-	)
 	X? (
 		x11-libs/libX11
 		x11-libs/libXcomposite
@@ -80,7 +78,14 @@ RDEPEND="
 "
 #	media-libs/libyuv
 #	net-libs/libsrtp
-DEPEND="${RDEPEND}"
+DEPEND="
+	${RDEPEND}
+	screencast? (
+		media-libs/libglvnd[X=]
+		media-libs/mesa
+		x11-libs/libdrm
+	)
+"
 BDEPEND="
 	virtual/pkgconfig
 	X? ( x11-base/xorg-proto )
@@ -92,10 +97,11 @@ PATCHES=(
 	"${FILESDIR}/${PN}-0_pre20221215-allow-disabling-pipewire.patch"
 	"${FILESDIR}/${PN}-0_pre20221215-allow-disabling-pulseaudio.patch"
 	"${FILESDIR}/${PN}-0_pre20221215-expose-set_allow_pipewire.patch"
-	"${FILESDIR}/fix-clang-emplace.patch"
-	"${FILESDIR}/patch-cmake-absl-external.patch"
+	# "${FILESDIR}/fix-clang-emplace.patch"
+#	"${FILESDIR}/patch-cmake-absl-external.patch"
 	# XXX: 👆comment for re-bundling absl
-	"${FILESDIR}/patch-cmake-crc32c-external.patch"
+	# "${FILESDIR}/patch-cmake-crc32c-external.patch"
+	"${FILESDIR}/${PN}-gcc16-build-fix.patch"
 )
 
 src_unpack() {
@@ -107,6 +113,8 @@ src_unpack() {
 		mv -T "libyuv-${LIBYUV_COMMIT}" "${S}/src/third_party/libyuv" || die
 		unpack "libsrtp-${LIBSRTP_COMMIT}.tar.gz"
 		mv -T "libsrtp-${LIBSRTP_COMMIT}" "${S}/src/third_party/libsrtp" || die
+		unpack "sframe-${SFRAME_COMMIT}.tar.gz"
+		mv -T "sframe-${SFRAME_COMMIT}" "${S}/src/third_party/sframe/src"
 		# unpack "abseil-cpp-${ABSL_COMMIT}.tar.gz"
 		# mv -T "abseil-cpp-${ABSL_COMMIT}" "${S}/src/third_party/abseil-cpp" || die
 		# XXX: 👆for re-bundling absl
@@ -143,6 +151,7 @@ src_prepare() {
 	# pipewire,
 	# libsrtp,
 	# rnnoise,
+	# sframe,
 
 	# sed \
 	# 	-e '/#include/s@third_party/libyuv/include/@@' \
@@ -156,23 +165,23 @@ src_prepare() {
 	# 		"${S}"/src/modules/video_coding/codecs/av1/dav1d_decoder.cc \
 	# 		"${S}"/src/api/video/i444_buffer.cc || die
 
-	# FIXME: abseil-cpp related things (absl::string_view casts)
-	# tg_owt uses (when bundled) git-almost-HEAD (april's commit) link in submodule
-	# gentoo for now have only release january release.
-	# Upgrading to july release (placing it in overlay) doesn't help with build failure (without this) either
-	# Although, I guess it is related to this:
-	# https://github.com/gentoo/gentoo/pull/32281#issuecomment-1676404974
-	sed -r \
-		-e "/[ ]*(group_name = )(kDefaultProbingScreenshareBweSettings)/s@@\1(std::string)\2@" \
-		-i "${S}/src/rtc_base/experiments/alr_experiment.cc" || die
-	sed -r \
-		-e "/[ \t]*transaction_id.insert/s@(magic_cookie)@(std::string)\1@" \
-		-i "${S}/src/api/transport/stun.cc" || die
-	sed -r \
-		-e "/(candidate_stats->candidate_type = )(candidate.type_name)/s@@\1(std::string)\2@" \
-		-i "${S}/src/pc/rtc_stats_collector.cc" || die
-	# append-cppflags -I"${S}/src/third_party/abseil-cpp"
-	# XXX: 👆for re-bundling absl
+	# # FIXME: abseil-cpp related things (absl::string_view casts)
+	# # tg_owt uses (when bundled) git-almost-HEAD (april's commit) link in submodule
+	# # gentoo for now have only release january release.
+	# # Upgrading to july release (placing it in overlay) doesn't help with build failure (without this) either
+	# # Although, I guess it is related to this:
+	# # https://github.com/gentoo/gentoo/pull/32281#issuecomment-1676404974
+	# sed -r \
+	# 	-e "/[ ]*(group_name = )(kDefaultProbingScreenshareBweSettings)/s@@\1(std::string)\2@" \
+	# 	-i "${S}/src/rtc_base/experiments/alr_experiment.cc" || die
+	# sed -r \
+	# 	-e "/[ \t]*transaction_id.insert/s@(magic_cookie)@(std::string)\1@" \
+	# 	-i "${S}/src/api/transport/stun.cc" || die
+	# sed -r \
+	# 	-e "/(candidate_stats->candidate_type = )(candidate.type_name)/s@@\1(std::string)\2@" \
+	# 	-i "${S}/src/pc/rtc_stats_collector.cc" || die
+	# # append-cppflags -I"${S}/src/third_party/abseil-cpp"
+	# # XXX: 👆for re-bundling absl
 
 	cmake_src_prepare
 }
@@ -203,7 +212,7 @@ src_install() {
 	cmake_src_install
 
 	# Save about 15MB of useless headers
-	rm -r "${ED}/usr/include/tg_owt/rtc_base/third_party" || die
+	# rm -r "${ED}/usr/include/tg_owt/rtc_base/third_party" || die
 	rm -r "${ED}/usr/include/tg_owt/common_audio/third_party" || die
 	rm -r "${ED}/usr/include/tg_owt/modules/third_party" || die
 	rm -r "${ED}/usr/include/tg_owt/third_party" || die
@@ -211,14 +220,19 @@ src_install() {
 	# Install a few headers anyway, as required by net-im/telegram-desktop...
 	local headers=(
 		third_party/libyuv/include
+
+		third_party/sframe/src/include
+
 		# third_party/abseil-cpp/absl
 		# XXX: 👆for re-bundling absl
-		rtc_base/third_party/sigslot
-		rtc_base/third_party/base64
+
+		# removed? 🤔
+		# rtc_base/third_party/sigslot
+		# rtc_base/third_party/base64
 	)
 	for dir in "${headers[@]}"; do
-	    pushd "${S}/src/${dir}" > /dev/null || die
-	    find -type f -name "*.h" -exec install -Dm644 '{}' "${ED}/usr/include/tg_owt/${dir}/{}" \; || die
+		pushd "${S}/src/${dir}" > /dev/null || die
+		find -type f -name "*.h" -exec install -Dm644 '{}' "${ED}/usr/include/tg_owt/${dir}/{}" \; || die
 		popd > /dev/null || die
 	done
 }
