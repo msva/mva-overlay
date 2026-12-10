@@ -40,6 +40,8 @@ EGIT_SUBMODULES=(
 DESCRIPTION="Official desktop client for Telegram"
 HOMEPAGE="https://desktop.telegram.org"
 
+SRC_URI="${CARGO_CRATE_URIS}"
+
 LICENSE="BSD GPL-3-with-openssl-exception LGPL-2+ MIT Unicode-3.0"
 SLOT="0"
 
@@ -102,7 +104,7 @@ COMMON_DEPEND="
 	media-libs/opus:=
 	media-libs/rnnoise:=
 	>=media-libs/tg_owt-0_pre20250501:=[pipewire(+)=,screencast=,X=]
-	media-libs/tlottie:=
+	gui-libs/tlottie:=
 	media-libs/tinyasr:0/0.20261125
 	media-libs/tinylid:0/0.20261123
 	media-video/ffmpeg:=[opus,vpx]
@@ -178,8 +180,6 @@ BDEPEND="
 "
 
 RESTRICT="!test? ( test )"
-
-SRC_URI="${CARGO_CRATE_URIS}"
 
 pkg_pretend() {
 	for p in ${MYPATCHES[@]}; do

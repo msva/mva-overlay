@@ -50,4 +50,3 @@ src_install() {
 	insinto /usr/include
 	doins include/${PN}.h
 }
-
