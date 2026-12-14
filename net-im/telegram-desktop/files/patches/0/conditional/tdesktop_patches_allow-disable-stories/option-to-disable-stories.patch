@@ -60,10 +60,10 @@ diff --git a/Telegram/SourceFiles/data/data_stories.h b/Telegram/SourceFiles/dat
 diff --git a/Telegram/SourceFiles/settings/settings_experimental.cpp b/Telegram/SourceFiles/settings/settings_experimental.cpp
 --- a/Telegram/SourceFiles/settings/settings_experimental.cpp
 +++ b/Telegram/SourceFiles/settings/settings_experimental.cpp
-@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "core/application.h"
  #include "core/launcher.h"
  #include "core/sandbox.h"
- #include "data/components/passkeys.h"
 +#include "data/data_stories.h"
  #include "dialogs/ui/dialogs_layout.h"
  #include "dialogs/dialogs_entry.h"

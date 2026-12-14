@@ -9,7 +9,7 @@ DESCRIPTION="WebRTC (video) library (fork) for Telegram clients"
 HOMEPAGE="https://github.com/desktop-app/tg_owt"
 
 if [[ ! "${PV}" = 9999* ]]; then
-	TG_OWT_COMMIT="3c0cd50d09e268004a9b83702692760da415e3e4"
+	TG_OWT_COMMIT="b0f60203a4348eb4062346a18276170a499f9234"
 	LIBYUV_COMMIT="1e2e3a35993609da1d89ac170b907719d555f4b3"
 	LIBSRTP_COMMIT="64e5ecf17f546428a3ecd23851489a959a8ba0dd"
 	SFRAME_COMMIT="6a37f061f4eda0c6594c91ecf99b5ff498c8c124"
@@ -55,6 +55,7 @@ REQUIRED_USE="screencast? ( pipewire )"
 RDEPEND="
 	>=dev-cpp/abseil-cpp-20260817.0:=
 	dev-libs/openssl:=
+	media-libs/dav1d
 	media-libs/libjpeg-turbo:=
 	>=media-libs/libvpx-1.10.0:=
 	media-libs/openh264:=

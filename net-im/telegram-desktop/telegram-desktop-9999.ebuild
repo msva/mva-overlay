@@ -103,7 +103,7 @@ COMMON_DEPEND="
 	media-libs/openal:=[pipewire=]
 	media-libs/opus:=
 	media-libs/rnnoise:=
-	>=media-libs/tg_owt-0_pre20250501:=[pipewire(+)=,screencast=,X=]
+	>=media-libs/tg_owt-0_pre20261209:=[pipewire(+)=,screencast=,X=]
 	gui-libs/tlottie:=
 	media-libs/tinyasr:0/0.20261125
 	media-libs/tinylid:0/0.20261123
@@ -138,6 +138,15 @@ COMMON_DEPEND="
 "
 	# dev-libs/libsigc++:2
 	# >=dev-cpp/glibmm-2.77:2.68
+
+# XXX: as of media-libs/tiny***:
+# take a look here:
+# https://github.com/telegramdesktop/tdesktop/blob/dev/Telegram/build/docker/centos_env/Dockerfile#L1053-L1061
+# (may be moved, but) look for commit hashes of those libs, and check for MY_SHA in their ebuilds
+# if they differs then version bump is needed (both here and their ebuilds)
+# Unfortunately, tiny*** libs has unstable API and telegram did't compile with
+# the most recent commits at the moment of addition
+#
 # XXX: 👆 qtwayland >= 6.10.0 missing 'compositor' USE-flag,
 # and I'm not 100% sure if it really defaults to build wayland server
 # (as in called in 6.9) anyway, or it moved somewhere outside dev-qt/*
